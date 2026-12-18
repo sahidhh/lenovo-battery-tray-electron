@@ -46,7 +46,10 @@ export function createUpdater(deps: UpdaterDeps): Updater {
   };
 
   const check = (isManual: boolean): void => {
-    if (state.status !== 'idle' && state.status !== 'failed') return;
+    // A scheduled check may re-run while a previous one is stale in `checking`
+    // (electron-updater de-duplicates in-flight checks); a menu check may not.
+    const ok = state.status === 'idle' || state.status === 'failed' || (!isManual && state.status === 'checking');
+    if (!ok) return;
     manual = isManual;
     send({ type: 'check' });
     au.checkForUpdates().catch((e: unknown) => fail(e));
