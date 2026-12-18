@@ -1,9 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BrowserWindow, Menu, Tray, app, nativeImage, session } from 'electron';
+import { BrowserWindow, Tray, app, session } from 'electron';
+import { createBatteryClient } from '../core/battery-client';
+import { createController, type Controller } from '../core/controller';
 import { createPsRunner, resolveResource, resolveScriptPath } from './ps-runner';
 import { SMOKE_TIMEOUT_MS, parseSmokeArgs, runSmoke, writeResult } from './smoke';
+import { createTrayAdapter } from './tray';
 
 const APP_ID = 'io.github.sahidhh.lenovo-battery-tray-electron';
 const smokeArgs = parseSmokeArgs(process.argv);
@@ -25,6 +28,7 @@ const resourceOpts = () => ({
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let controller: Controller | null = null;
 
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
@@ -50,12 +54,12 @@ function createWindow(): BrowserWindow {
   return w;
 }
 
-function createTray(): Tray {
-  const icon = nativeImage.createFromPath(resolveResource('icons/tray-normal.png', resourceOpts()));
-  const t = new Tray(icon);
-  t.setToolTip('Lenovo Battery Tray');
-  t.setContextMenu(Menu.buildFromTemplate([{ label: 'Quit', click: () => app.quit() }]));
-  return t;
+function createTray(c: Controller): Tray {
+  return createTrayAdapter({
+    controller: c,
+    iconPath: (name) => resolveResource(`icons/${name}.png`, resourceOpts()),
+    onQuit: () => app.quit(),
+  });
 }
 
 function finishSmoke(code: number): void {
@@ -123,7 +127,13 @@ if (!app.requestSingleInstanceLock()) {
     app.dock?.hide();
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     win = createWindow();
-    tray = createTray();
+    // No PsRunner is created off Windows: a null client gives the "not-windows" controller.
+    controller = createController(
+      process.platform === 'win32' ? createBatteryClient(createPsRunner(resolveScriptPath(resourceOpts()))) : null,
+    );
+    tray = createTray(controller);
+    // A smoke run makes only its own diag calls.
+    if (!smokeArgs.enabled) void controller.refresh();
     if (smokeArgs.enabled) void startSmoke(win);
   });
 }
