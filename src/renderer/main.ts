@@ -1,6 +1,8 @@
+import type { Api } from '../shared/ipc';
+
 declare global {
   interface Window {
-    api: { bridgeVersion: number };
+    api: Api;
   }
 }
 

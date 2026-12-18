@@ -10,6 +10,8 @@ export interface TrayDeps {
   /** Absolute path of a tray icon, by name: tray-normal, tray-conservation, tray-rapid. */
   iconPath: (name: string) => string;
   onQuit: () => void;
+  /** Opens the settings window. Without it the Settings item stays disabled. */
+  onSettings?: () => void;
 }
 
 export function iconName(view: ControllerView): string {
@@ -30,7 +32,7 @@ export function tooltipText(view: ControllerView): string {
 
 /** Thin adapter: all decisions live in the controller and the menu model. */
 export function createTrayAdapter(deps: TrayDeps): Tray {
-  const { controller, iconPath, onQuit } = deps;
+  const { controller, iconPath, onQuit, onSettings } = deps;
   const image = (name: string) => nativeImage.createFromPath(iconPath(name));
 
   const template = (view: ControllerView): MenuItemConstructorOptions[] =>
@@ -45,7 +47,8 @@ export function createTrayAdapter(deps: TrayDeps): Tray {
         const mode = m.id.slice('power:'.length);
         opt.click = () => { void controller.setPower(mode as Parameters<Controller['setPower']>[0]); };
       } else if (m.id === 'settings') {
-        opt.enabled = false; // Enabled in step 05, when the settings window exists.
+        if (onSettings) opt.click = onSettings;
+        else opt.enabled = false;
       } else if (m.id === 'quit') {
         opt.click = onQuit;
       }

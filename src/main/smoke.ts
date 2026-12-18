@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { BrowserWindow, Tray } from 'electron';
 import type { PsRunner } from '../core/ps-command';
+import { API_KEYS } from '../shared/ipc';
 
 export const SMOKE_TIMEOUT_MS = 30_000;
 export const EXPECTED_DIAG_LINES = 13;
@@ -55,9 +56,10 @@ export const smokeChecks: SmokeCheck[] = [
   {
     name: 'preload-bridge',
     async run(ctx) {
-      const v = await inPage(ctx, 'typeof window.api === "object" && window.api !== null ? window.api.bridgeVersion : null');
-      if (v !== 1) throw new Error(`window.api.bridgeVersion is ${String(v)}, expected 1`);
-      return 'window.api.bridgeVersion = 1';
+      const found = await inPage(ctx, 'typeof window.api === "object" && window.api !== null ? Object.keys(window.api).sort().map((k) => k + ":" + typeof window.api[k]) : null');
+      const want = [...API_KEYS].sort().map((k) => `${k}:function`);
+      if (JSON.stringify(found) !== JSON.stringify(want)) throw new Error(`window.api is ${JSON.stringify(found)}, expected ${JSON.stringify(want)}`);
+      return `window.api has exactly ${want.length} functions`;
     },
   },
   {
