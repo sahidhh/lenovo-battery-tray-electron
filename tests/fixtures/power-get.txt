@@ -1,0 +1,1 @@
+powermode=Auto auto=2 cur=0 cap=10

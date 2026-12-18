@@ -1,0 +1,6 @@
+* text=auto
+# Real captured output and the vendored script: keep bytes exactly as committed.
+resources/lenovo-battery.ps1 -text
+tests/fixtures/*.txt -text
+*.png binary
+*.ico binary

@@ -1,0 +1,49 @@
+appId: io.github.sahidhh.lenovo-battery-tray-electron
+productName: Lenovo Battery Tray
+executableName: lenovo-battery-tray
+copyright: Copyright (c) 2026 sahid
+directories:
+  output: release
+  buildResources: resources/icons
+files:
+  - out/**
+  - package.json
+asar: true
+extraResources:
+  - from: resources/lenovo-battery.ps1
+    to: lenovo-battery.ps1
+  - from: resources/icons
+    to: icons
+    filter:
+      - "tray-*.png"
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: resources/icons/app.ico
+  artifactName: lenovo-battery-tray-electron-${version}-win-x64-setup.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: lenovo-battery-tray-electron-${version}-win-x64-setup.${ext}
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  icon: resources/icons/app.png
+  category: public.app-category.utilities
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: lenovo-battery-tray-electron-${version}-mac-arm64.${ext}
+dmg:
+  artifactName: lenovo-battery-tray-electron-${version}-mac-arm64.${ext}
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+publish:
+  provider: github
+  owner: sahidhh
+  repo: lenovo-battery-tray-electron

@@ -1,0 +1,13 @@
+model=IdeaPad Slim 9 14ITL5
+mtm=82D2
+bios=ESCN56WW
+os=10.0.26300.0 26H2
+admin=False
+energydrv=ok
+raw=0x100A0020
+mode=Conservation
+caps=cons:True,rapid:True
+powermode=Auto
+powerraw=auto=2 cur=0 cap=10
+regmirror=Storage
+services=ImControllerService,LenovoFnAndFunctionKeys,LenovoVantageService,LITSSVC
