@@ -1,12 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BrowserWindow, Tray, app, session } from 'electron';
+import { BrowserWindow, Notification, Tray, app, session } from 'electron';
 import { createBatteryClient } from '../core/battery-client';
+import { createConfigStore } from '../core/config';
 import { createController, type Controller } from '../core/controller';
+import { shouldRegisterHotkeys } from '../core/hotkeys';
+import { applyHotkeys, clearHotkeys } from './hotkeys';
 import { createPsRunner, resolveResource, resolveScriptPath } from './ps-runner';
 import { SMOKE_TIMEOUT_MS, parseSmokeArgs, runSmoke, writeResult } from './smoke';
-import { createTrayAdapter } from './tray';
+import { NOTIFY_TITLE, createTrayAdapter } from './tray';
 
 const APP_ID = 'io.github.sahidhh.lenovo-battery-tray-electron';
 const smokeArgs = parseSmokeArgs(process.argv);
@@ -29,6 +32,7 @@ const resourceOpts = () => ({
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let controller: Controller | null = null;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
@@ -132,8 +136,25 @@ if (!app.requestSingleInstanceLock()) {
       process.platform === 'win32' ? createBatteryClient(createPsRunner(resolveScriptPath(resourceOpts()))) : null,
     );
     tray = createTray(controller);
+    const c = controller;
+    const notify = (message: string): void => { new Notification({ title: NOTIFY_TITLE, body: message }).show(); };
+    const loaded = createConfigStore(join(app.getPath('userData'), 'config.json')).load();
+    if (loaded.warning) notify(loaded.warning);
+    if (shouldRegisterHotkeys(process.argv, process.platform)) {
+      applyHotkeys(loaded.config, { run: (a) => { void c.runAction(a); }, notify });
+    }
     // A smoke run makes only its own diag calls.
-    if (!smokeArgs.enabled) void controller.refresh();
+    if (!smokeArgs.enabled) {
+      void controller.refresh();
+      if (loaded.config.pollSeconds > 0) {
+        pollTimer = setInterval(() => { void c.refresh(); }, loaded.config.pollSeconds * 1000);
+      }
+    }
     if (smokeArgs.enabled) void startSmoke(win);
+  });
+  app.on('will-quit', () => {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+    clearHotkeys();
   });
 }
