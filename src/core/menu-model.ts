@@ -1,5 +1,6 @@
 import type { ChargeMode, PowerMode } from '../shared/types';
 import type { ControllerView } from './controller';
+import { updateMenuItem, type UpdateState } from './update-state';
 
 export interface MenuItem {
   id: string;
@@ -28,7 +29,7 @@ const item = (id: string, label: string, p: Partial<MenuItem> = {}): MenuItem =>
 });
 const quit = (): MenuItem => item('quit', 'Quit');
 
-export function buildMenu(view: ControllerView): MenuItem[] {
+export function buildMenu(view: ControllerView, update?: UpdateState): MenuItem[] {
   if (view.error === 'not-windows') {
     return [item('status', 'Needs a Lenovo laptop on Windows', { enabled: false }), quit()];
   }
@@ -61,6 +62,8 @@ export function buildMenu(view: ControllerView): MenuItem[] {
     }));
   }
 
-  out.push(item('settings', 'Settings'), quit());
+  out.push(item('settings', 'Settings'));
+  if (update && update.status !== 'disabled') out.push(item('update', '', updateMenuItem(update)));
+  out.push(quit());
   return out;
 }

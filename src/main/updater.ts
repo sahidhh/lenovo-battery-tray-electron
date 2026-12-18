@@ -1,0 +1,94 @@
+import {
+  CHECK_INTERVAL_MS, FIRST_CHECK_MS, initialUpdateState, latestVersionText, nextUpdateState,
+  type UpdateEvent, type UpdateState,
+} from '../core/update-state';
+
+/** The slice of `electron-updater`'s autoUpdater that this adapter uses. */
+export interface AutoUpdaterLike {
+  autoDownload: boolean;
+  autoInstallOnAppQuit: boolean;
+  allowPrerelease: boolean;
+  allowDowngrade: boolean;
+  checkForUpdates(): Promise<unknown>;
+  quitAndInstall(): void;
+  on(event: string, cb: (...args: any[]) => void): unknown;
+}
+
+export interface UpdaterDeps {
+  enabled: boolean;
+  currentVersion: string;
+  autoUpdater: AutoUpdaterLike;
+  notify: (message: string) => void;
+  log: (line: string) => void;
+}
+
+export interface Updater {
+  state(): UpdateState;
+  /** Menu action: install when ready, otherwise check now. */
+  activate(): void;
+  onChange(cb: (s: UpdateState) => void): () => void;
+  stop(): void;
+}
+
+export function createUpdater(deps: UpdaterDeps): Updater {
+  const { autoUpdater: au, notify, log } = deps;
+  let state = initialUpdateState(deps.enabled);
+  const listeners = new Set<(s: UpdateState) => void>();
+  let manual = false;
+  let first: ReturnType<typeof setTimeout> | null = null;
+  let every: ReturnType<typeof setInterval> | null = null;
+
+  const send = (ev: UpdateEvent): void => {
+    const next = nextUpdateState(state, ev);
+    if (next === state) return;
+    state = next;
+    for (const cb of [...listeners]) cb(state);
+  };
+
+  const check = (isManual: boolean): void => {
+    if (state.status !== 'idle' && state.status !== 'failed') return;
+    manual = isManual;
+    send({ type: 'check' });
+    au.checkForUpdates().catch((e: unknown) => fail(e));
+  };
+
+  const fail = (e: unknown): void => {
+    if (state.status !== 'checking' && state.status !== 'downloading') return;
+    log(`update failed: ${e instanceof Error ? e.message : String(e)}`);
+    send({ type: 'error' });
+  };
+
+  if (deps.enabled) {
+    au.autoDownload = true;
+    au.autoInstallOnAppQuit = true;
+    au.allowPrerelease = false;
+    au.allowDowngrade = false;
+    au.on('update-available', (info: { version: string }) => send({ type: 'available', version: info.version }));
+    au.on('update-not-available', () => {
+      send({ type: 'none' });
+      if (manual) notify(latestVersionText(deps.currentVersion));
+      manual = false;
+    });
+    au.on('update-downloaded', (info: { version: string }) => send({ type: 'downloaded', version: info.version }));
+    au.on('error', fail);
+    first = setTimeout(() => {
+      check(false);
+      every = setInterval(() => check(false), CHECK_INTERVAL_MS);
+    }, FIRST_CHECK_MS);
+  }
+
+  return {
+    state: () => state,
+    activate: () => {
+      if (state.status === 'ready') au.quitAndInstall();
+      else check(true);
+    },
+    onChange: (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    stop: () => {
+      if (first) clearTimeout(first);
+      if (every) clearInterval(every);
+      first = null;
+      every = null;
+    },
+  };
+}

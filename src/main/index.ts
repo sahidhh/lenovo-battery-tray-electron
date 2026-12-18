@@ -10,7 +10,10 @@ import { CHANNELS } from '../shared/ipc';
 import type { HotkeyAction } from '../shared/types';
 import { applyHotkeys, clearHotkeys } from './hotkeys';
 import { registerIpc } from './ipc';
+import { autoUpdater } from 'electron-updater';
+import { isUpdateEnabled } from '../core/update-state';
 import { createSettingsWindow } from './settings-window';
+import { createUpdater, type Updater } from './updater';
 import { createPsRunner, resolveResource, resolveScriptPath } from './ps-runner';
 import { SMOKE_TIMEOUT_MS, parseSmokeArgs, runSmoke, writeResult } from './smoke';
 import { NOTIFY_TITLE, createTrayAdapter } from './tray';
@@ -36,6 +39,7 @@ const resourceOpts = () => ({
 let tray: Tray | null = null;
 let controller: Controller | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let updater: Updater | null = null;
 
 const settings = createSettingsWindow({
   preloadFile: join(__dirname, '../preload/index.js'),
@@ -54,6 +58,7 @@ function createTray(c: Controller): Tray {
     iconPath: (name) => resolveResource(`icons/${name}.png`, resourceOpts()),
     onQuit: () => app.quit(),
     onSettings: () => settings.open(),
+    updater: updater ?? undefined,
   });
 }
 
@@ -124,9 +129,16 @@ if (!app.requestSingleInstanceLock()) {
     controller = createController(
       process.platform === 'win32' ? createBatteryClient(createPsRunner(resolveScriptPath(resourceOpts()))) : null,
     );
+    const notify = (message: string): void => { new Notification({ title: NOTIFY_TITLE, body: message }).show(); };
+    updater = createUpdater({
+      enabled: isUpdateEnabled({ isPackaged: app.isPackaged, platform: process.platform, smoke: smokeArgs.enabled }),
+      currentVersion: app.getVersion(),
+      autoUpdater,
+      notify,
+      log: (line) => console.warn(line),
+    });
     tray = createTray(controller);
     const c = controller;
-    const notify = (message: string): void => { new Notification({ title: NOTIFY_TITLE, body: message }).show(); };
     const store = createConfigStore(join(app.getPath('userData'), 'config.json'));
     const loaded = store.load();
     if (loaded.warning) notify(loaded.warning);
@@ -155,6 +167,7 @@ if (!app.requestSingleInstanceLock()) {
     if (smokeArgs.enabled) void startSmoke(settings.ensure());
   });
   app.on('will-quit', () => {
+    updater?.stop();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = null;
     clearHotkeys();

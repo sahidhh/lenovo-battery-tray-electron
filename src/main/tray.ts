@@ -1,6 +1,7 @@
 import { Menu, Notification, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron';
 import { NOT_WINDOWS_TEXT, type Controller, type ControllerView } from '../core/controller';
 import { buildMenu } from '../core/menu-model';
+import type { UpdateState } from '../core/update-state';
 
 export const NOTIFY_TITLE = 'Lenovo battery';
 export const HOVER_MAX_AGE_MS = 5000;
@@ -12,6 +13,8 @@ export interface TrayDeps {
   onQuit: () => void;
   /** Opens the settings window. Without it the Settings item stays disabled. */
   onSettings?: () => void;
+  /** Auto-update source. Without it the update item is not shown. */
+  updater?: { state(): UpdateState; activate(): void };
 }
 
 export function iconName(view: ControllerView): string {
@@ -32,11 +35,11 @@ export function tooltipText(view: ControllerView): string {
 
 /** Thin adapter: all decisions live in the controller and the menu model. */
 export function createTrayAdapter(deps: TrayDeps): Tray {
-  const { controller, iconPath, onQuit, onSettings } = deps;
+  const { controller, iconPath, onQuit, onSettings, updater } = deps;
   const image = (name: string) => nativeImage.createFromPath(iconPath(name));
 
   const template = (view: ControllerView): MenuItemConstructorOptions[] =>
-    buildMenu(view).map((m) => {
+    buildMenu(view, updater?.state()).map((m) => {
       const opt: MenuItemConstructorOptions = {
         id: m.id, label: m.label, type: m.type, checked: m.checked, enabled: m.enabled, visible: m.visible,
       };
@@ -49,6 +52,8 @@ export function createTrayAdapter(deps: TrayDeps): Tray {
       } else if (m.id === 'settings') {
         if (onSettings) opt.click = onSettings;
         else opt.enabled = false;
+      } else if (m.id === 'update') {
+        opt.click = () => { updater?.activate(); };
       } else if (m.id === 'quit') {
         opt.click = onQuit;
       }
