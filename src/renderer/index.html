@@ -6,10 +6,65 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
+    <meta name="color-scheme" content="light dark" />
     <title>Lenovo Battery Tray</title>
+    <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main id="app">Loading</main>
+    <main id="app">
+      <h1>Lenovo Battery Tray</h1>
+
+      <section aria-labelledby="h-status">
+        <h2 id="h-status">Current modes</h2>
+        <dl class="modes">
+          <dt>Charge mode</dt>
+          <dd id="charge">Reading…</dd>
+          <dt>Power mode</dt>
+          <dd id="power">Reading…</dd>
+        </dl>
+        <p id="problem" class="problem" role="status" hidden></p>
+      </section>
+
+      <section aria-labelledby="h-keys">
+        <h2 id="h-keys">Hotkeys</h2>
+        <p id="keys-help" class="hint">
+          Select a field and press a combination with Control, Alt or Super.
+          Escape cancels. Backspace turns the hotkey off.
+        </p>
+        <div class="row">
+          <label for="hk-toggle-conservation">Toggle Conservation</label>
+          <input id="hk-toggle-conservation" type="text" readonly aria-describedby="keys-help why-toggle-conservation" />
+          <span id="why-toggle-conservation" class="why" role="status"></span>
+        </div>
+        <div class="row">
+          <label for="hk-toggle-rapid">Toggle RapidCharge</label>
+          <input id="hk-toggle-rapid" type="text" readonly aria-describedby="keys-help why-toggle-rapid" />
+          <span id="why-toggle-rapid" class="why" role="status"></span>
+        </div>
+        <div class="row">
+          <label for="hk-power-step">Next power mode</label>
+          <input id="hk-power-step" type="text" readonly aria-describedby="keys-help why-power-step" />
+          <span id="why-power-step" class="why" role="status"></span>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-login">
+        <h2 id="h-login">Startup</h2>
+        <label class="check">
+          <input id="login" type="checkbox" aria-describedby="login-why" />
+          Start at login
+        </label>
+        <p id="login-why" class="hint" role="status"></p>
+      </section>
+
+      <section aria-labelledby="h-diag">
+        <h2 id="h-diag">Diagnostics</h2>
+        <button id="copy" type="button">Copy diagnostics</button>
+        <p id="copy-result" class="hint" role="status"></p>
+      </section>
+
+      <p id="about" class="hint"></p>
+    </main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
