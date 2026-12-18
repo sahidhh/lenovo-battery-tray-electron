@@ -100,7 +100,7 @@ describe('writes', () => {
     const ctl = createController(c);
     const msgs = collect(ctl);
     await ctl.refresh();
-    c.read.mockResolvedValueOnce(st({ charge: 'Conservation' }));
+    vi.mocked(c.read).mockResolvedValueOnce(st({ charge: 'Conservation' }));
     await ctl.setCharge('RapidCharge');
     expect(msgs).toEqual(['Firmware ignored RapidCharge']);
     expect(c.read).toHaveBeenCalledTimes(2);

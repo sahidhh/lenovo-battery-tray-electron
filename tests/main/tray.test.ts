@@ -75,22 +75,22 @@ beforeEach(() => {
 describe('tray adapter', () => {
   it('left-click runs toggle-conservation', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['click']();
+    h.trayHandlers['click']!();
     expect(t.controller.runAction).toHaveBeenCalledWith('toggle-conservation');
   });
 
   it('right-click pops up the cached menu at once, then starts one refresh', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['right-click']();
+    h.trayHandlers['right-click']!();
     expect(h.tray.popUpContextMenu).toHaveBeenCalledTimes(1);
     expect(t.controller.refresh).toHaveBeenCalledTimes(1);
-    expect(h.tray.popUpContextMenu.mock.invocationCallOrder[0])
-      .toBeLessThan(t.controller.refresh.mock.invocationCallOrder[0]);
+    expect(h.tray.popUpContextMenu.mock.invocationCallOrder[0]!)
+      .toBeLessThan(t.controller.refresh.mock.invocationCallOrder[0]!);
   });
 
   it('never rebuilds an open menu when the view changes', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['right-click']();
+    h.trayHandlers['right-click']!();
     const built = h.buildFromTemplate.mock.calls.length;
     t.change({ state: state({ charge: 'Conservation' }), error: null, busy: false });
     expect(h.buildFromTemplate.mock.calls.length).toBe(built);
@@ -98,7 +98,7 @@ describe('tray adapter', () => {
 
   it('power and charge items set that mode directly', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['right-click']();
+    h.trayHandlers['right-click']!();
     const items = popped();
     items.find((i) => i.id === 'power:Cool')!.click!();
     items.find((i) => i.id === 'charge:Conservation')!.click!();
@@ -109,7 +109,7 @@ describe('tray adapter', () => {
 
   it('keeps Settings disabled and Quit working', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['right-click']();
+    h.trayHandlers['right-click']!();
     expect(popped().find((i) => i.id === 'settings')!.enabled).toBe(false);
     popped().find((i) => i.id === 'quit')!.click!();
     expect(t.onQuit).toHaveBeenCalled();
@@ -117,7 +117,7 @@ describe('tray adapter', () => {
 
   it('mouse-enter refreshes with a 5000 ms age', () => {
     const t = setup({ state: state(), error: null, busy: false });
-    h.trayHandlers['mouse-enter']();
+    h.trayHandlers['mouse-enter']!();
     expect(t.controller.refresh).toHaveBeenCalledWith(5000);
   });
 
@@ -133,7 +133,7 @@ describe('tray adapter', () => {
 
   it('uses the Normal icon for an unknown mode', () => {
     setup({ state: state({ charge: null }), error: null, busy: false });
-    expect(h.TrayCtor.mock.calls[0][0]).toEqual({ path: 'icons/tray-normal.png' });
+    expect(h.TrayCtor.mock.calls[0]![0]).toEqual({ path: 'icons/tray-normal.png' });
   });
 
   it('shows the not-windows text in the tooltip', () => {

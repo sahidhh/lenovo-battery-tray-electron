@@ -28,7 +28,7 @@ export function checkAccelerator(accel: string): AcceleratorCheck {
   const mods = new Set<string>();
   let key: string | null = null;
   for (let i = 0; i < parts.length; i++) {
-    const p = parts[i];
+    const p = parts[i] ?? '';
     if (p === '') {
       // A literal '+' key is written "Plus"; an empty token means a stray separator.
       return { ok: false, reason: `empty part in "${accel}"` };
