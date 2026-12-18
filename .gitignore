@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.claude/settings.local.json
+.scratch/
+.agent/
+
+# docs/ is a nested private repo (sahidhh/lenovo-battery-tray-electron-internal)
+docs/
+.claude/
