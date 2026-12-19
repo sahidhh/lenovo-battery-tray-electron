@@ -7,7 +7,7 @@ const gs = vi.hoisted(() => ({
 vi.mock('electron', () => ({ globalShortcut: gs }));
 
 import { DEFAULT_CONFIG } from '../../src/core/config';
-import { applyHotkeys, clearHotkeys } from '../../src/main/hotkeys';
+import { REPEAT_GAP_MS, applyHotkeys, clearHotkeys } from '../../src/main/hotkeys';
 
 beforeEach(() => {
   gs.register.mockReset().mockReturnValue(true);
@@ -47,6 +47,23 @@ describe('applyHotkeys', () => {
     const cfg = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_CONFIG.hotkeys, 'power-step': 'Cmd+8' } };
     expect(applyHotkeys(cfg, { run: vi.fn(), notify: vi.fn() })).toEqual(['power-step']);
     expect(gs.register).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a held hotkey', () => {
+  it('runs once until the repeats stop, and does not block another action', () => {
+    let t = 0;
+    const run = vi.fn();
+    applyHotkeys(DEFAULT_CONFIG, { run, notify: vi.fn(), now: () => t });
+    const [conservation, rapid] = gs.register.mock.calls.map((c) => c[1]);
+    conservation!();
+    for (t = 500; t <= 6000; t += 33) conservation!();
+    expect(run).toHaveBeenCalledTimes(1);
+    rapid!();
+    expect(run).toHaveBeenLastCalledWith('toggle-rapid');
+    t += REPEAT_GAP_MS;
+    conservation!();
+    expect(run).toHaveBeenCalledTimes(3);
   });
 });
 

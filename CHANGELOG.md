@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fix: holding a hotkey down switched the mode again and again. It now runs once per press.
+
 ## 0.1.0
 
 First version.
