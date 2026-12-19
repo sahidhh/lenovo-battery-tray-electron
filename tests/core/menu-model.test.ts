@@ -28,6 +28,11 @@ describe('buildMenu', () => {
     expect(checked).toEqual(['charge:Conservation', 'power:Auto']);
   });
 
+  it('uses no radio item while the modes are unknown', () => {
+    expect(buildMenu(view(null)).filter((i) => i.type === 'radio')).toEqual([]);
+    expect(buildMenu(view(state())).filter((i) => i.type === 'radio')).toHaveLength(6);
+  });
+
   it('hides Rapid charge without the capability', () => {
     const s = state({ caps: { conservation: true, rapid: false } });
     expect(shown(view(s)).map((i) => i.id)).not.toContain('charge:RapidCharge');
@@ -52,10 +57,10 @@ describe('buildMenu', () => {
     expect(items.find((i) => i.id === 'quit')?.enabled).toBe(true);
   });
 
-  it('shows one disabled item plus Quit when the driver is missing', () => {
-    const items = buildMenu(view(null, { error: 'driver-missing' }));
+  it('keeps Settings and the update item when the driver is missing', () => {
+    const items = buildMenu(view(null, { error: 'driver-missing' }), { status: 'idle', version: null });
     expect(items.map((i) => [i.label, i.enabled])).toEqual([
-      ['Lenovo Energy driver not found', false], ['Quit', true],
+      ['Lenovo Energy driver not found', false], ['Settings', true], ['Check for updates', true], ['Quit', true],
     ]);
   });
 

@@ -75,6 +75,34 @@ describe('updater', () => {
     expect(au.checkForUpdates).toHaveBeenCalledTimes(2);
   });
 
+  it('a failed menu check notifies once', async () => {
+    const { au, emit, notify, u } = setup();
+    au.checkForUpdates.mockRejectedValueOnce(new Error('offline'));
+    u.activate();
+    emit('error', new Error('offline'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(notify.mock.calls).toEqual([['The update failed. Try again later.']]);
+  });
+
+  it('a failed install is logged and shown, and the update stays ready', () => {
+    const { emit, log, notify, u } = setup();
+    vi.advanceTimersByTime(FIRST_CHECK_MS);
+    emit('update-downloaded', { version: '1.1.0' });
+    emit('error', new Error('spawn failed'));
+    expect(log).toHaveBeenCalledWith('update failed: spawn failed');
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(u.state().status).toBe('ready');
+  });
+
+  it('handles a rejected download promise', async () => {
+    const { au, log, u } = setup();
+    au.checkForUpdates.mockResolvedValueOnce({ downloadPromise: Promise.reject(new Error('net')) } as never);
+    vi.advanceTimersByTime(FIRST_CHECK_MS);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledWith('update failed: net');
+    expect(u.state().status).toBe('failed');
+  });
+
   it('notifies the latest version only for a menu check', () => {
     const { emit, notify, u } = setup();
     vi.advanceTimersByTime(FIRST_CHECK_MS);

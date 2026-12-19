@@ -4,6 +4,8 @@ export interface SettingsWindowDeps {
   preloadFile: string;
   /** Loads the settings page into the window. */
   load: (w: BrowserWindow) => void;
+  /** The window lost focus or was hidden. */
+  onBlur: () => void;
 }
 
 export interface SettingsWindow {
@@ -49,6 +51,8 @@ export function createSettingsWindow(deps: SettingsWindowDeps): SettingsWindow {
       e.preventDefault();
       w.hide();
     });
+    w.on('blur', deps.onBlur);
+    w.on('hide', deps.onBlur);
     w.on('closed', () => { if (win === w) win = null; });
     win = w;
     deps.load(w);

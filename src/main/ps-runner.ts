@@ -27,7 +27,7 @@ export function powershellPath(systemRoot: string = process.env.SystemRoot ?? 'C
   return join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
-/** The only place a PsCommand turns into argv (REQ-S003). */
+/** The only place a PsCommand turns into argv. */
 export function toPsArgs(c: PsCommand): string[] {
   switch (c.cmd) {
     case 'set':

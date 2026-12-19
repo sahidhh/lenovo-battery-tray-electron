@@ -42,6 +42,10 @@ describe('validateConfig', () => {
     expect(h['toggle-conservation']).toBe('Control+Alt+6');
     expect(h['toggle-rapid']).toBe('Control+Alt+7');
   });
+  it('leaves no duplicate when a default collides with another entry', () => {
+    const h = validateConfig({ hotkeys: { 'toggle-conservation': 'bad', 'toggle-rapid': 'Control+Alt+6' } }).hotkeys;
+    expect(h).toEqual(DEFAULT_CONFIG.hotkeys);
+  });
   it('survives non-object input', () => {
     for (const v of [null, undefined, 5, 'x', [], { hotkeys: 3 }]) expect(validateConfig(v)).toEqual(DEFAULT_CONFIG);
   });
@@ -58,6 +62,10 @@ describe('config store', () => {
     const r = createConfigStore(file).load();
     expect(r.config).toEqual({ ...DEFAULT_CONFIG, pollSeconds: 30 });
     expect(r.warning).toBeNull();
+  });
+  it('reads a file with a byte order mark', () => {
+    writeFileSync(file, '\uFEFF' + JSON.stringify({ pollSeconds: 30 }));
+    expect(createConfigStore(file).load()).toEqual({ config: { ...DEFAULT_CONFIG, pollSeconds: 30 }, warning: null });
   });
   it.each(['{not json', '[1,2]', ''])('keeps bad file %j byte-identical and warns once', (text) => {
     writeFileSync(file, text);

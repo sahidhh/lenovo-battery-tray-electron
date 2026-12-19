@@ -117,7 +117,7 @@ export function createController(client: BatteryClient | null, now: () => number
     setCharge: (m) => write(`charge:${m}`, c, m, () => c.setCharge(m), withCharge),
     setPower: (m) => write(`power:${m}`, c, m, () => c.setPower(m), withPower),
     async diagText() {
-      try { return await c.diagText(); } catch (e) { return describe(e).message; }
+      try { return await c.diagText(); } catch (e) { throw new Error(describe(e).message); }
     },
     onChange: (cb) => { changeCbs.add(cb); return () => { changeCbs.delete(cb); }; },
     onNotify: (cb) => { notifyCbs.add(cb); return () => { notifyCbs.delete(cb); }; },

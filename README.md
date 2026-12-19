@@ -9,9 +9,7 @@ It is an Electron and TypeScript shell around the PowerShell core of [lenovo-bat
 - The Rapid charge entry is hidden if the laptop cannot do it. The power mode section shows only the modes the laptop reports, and is hidden if there is no power mode.
 - On an OS other than Windows the app starts, makes no PowerShell call, and says "Needs a Lenovo laptop on Windows".
 
-![The tray icon and menu](docs-assets/tray.png)
-
-*(Screenshot placeholder: `docs-assets/tray.png` is not in the repository yet.)*
+![The tray menu](docs-assets/tray.png)
 
 ## Install
 
@@ -52,7 +50,7 @@ The settings are stored in `config.json` in the app's per-user data folder (unde
 
 ## Updates
 
-The installed app on Windows checks GitHub Releases about 30 seconds after start, and then every 6 hours. A new version downloads in the background. The tray menu then shows "Restart to update to <version>", and nothing restarts until you choose it. If you quit without choosing it, the downloaded update installs on quit. You can also choose "Check for updates" in the menu. A failed check is only logged, with no dialog.
+The installed app on Windows checks GitHub Releases about 30 seconds after start, and then every 6 hours. A new version downloads in the background. The tray menu then shows "Restart to update to <version>", and nothing restarts until you choose it. If you quit without choosing it, the downloaded update installs on quit. You can also choose "Check for updates" in the menu. A failed background check shows nothing and runs again later. A failed check that you started from the menu shows a notification.
 
 Updates are off in a development run, on other operating systems, and in a smoke run.
 
@@ -105,9 +103,8 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` on Linux and builds and smo
 
 ## Remove the app
 
-1. **Start at login:** open Settings in the app and turn "Start at login" off, before you uninstall. If you already uninstalled, open Windows Settings, Apps, Startup, and remove any leftover entry for the app.
-2. **The app:** open Windows Settings, Apps, Installed apps, find "Lenovo Battery Tray" and choose Uninstall.
-3. **The config folder:** the uninstaller leaves your settings. To remove them, delete the folder under `%APPDATA%` that holds `config.json` (it carries the app's name).
+1. **The app:** open Windows Settings, Apps, Installed apps, find "Lenovo Battery Tray" and choose Uninstall. This also removes the "Start at login" entry.
+2. **Leftover folders:** the uninstaller keeps your settings. To remove them, delete `%APPDATA%\lenovo-battery-tray-electron`. The updater can leave a cached installer in `%LOCALAPPDATA%\lenovo-battery-tray-electron-updater`.
 
 ## Credit
 

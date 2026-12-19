@@ -12,6 +12,8 @@ export interface IpcDeps {
   initial: AppConfig;
   /** Registers the hotkeys of a config and returns the actions that failed. Must not notify. */
   applyHotkeys: (config: AppConfig) => HotkeyAction[];
+  /** Pauses or resumes every registered hotkey. */
+  suspendHotkeys: (on: boolean) => void;
   /** True only for the main frame of the settings window. */
   isTrustedFrame: (frame: unknown) => boolean;
 }
@@ -47,9 +49,12 @@ export function setLogin(on: boolean): LoginState {
   return loginState();
 }
 
-export function registerIpc(deps: IpcDeps): () => void {
-  const { controller, store, applyHotkeys, isTrustedFrame } = deps;
+/** Returns `endCapture`: the window calls it when it loses focus, so the hotkeys can never stay paused. */
+export function registerIpc(deps: IpcDeps): { endCapture: () => void } {
+  const { controller, store, applyHotkeys, suspendHotkeys, isTrustedFrame } = deps;
   let config = deps.initial;
+  let capturing = false;
+  const setCapturing = (on: boolean): void => { capturing = on; suspendHotkeys(on); };
 
   const handle = (channel: string, fn: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, async (event: SenderEvent, ...args: unknown[]) => {
@@ -65,7 +70,6 @@ export function registerIpc(deps: IpcDeps): () => void {
       hotkeys: config.hotkeys,
       login: loginState(),
       version: app.getVersion(),
-      platform: process.platform,
     };
     return view;
   });
@@ -73,7 +77,18 @@ export function registerIpc(deps: IpcDeps): () => void {
   handle(CHANNELS.saveHotkeys, (...args) => {
     const incoming = args.length === 1 ? parseHotkeys(args[0]) : null;
     if (!incoming) throw new Error('bad arguments');
-    return saveHotkeys(incoming);
+    // Registration fails while the hotkeys are paused.
+    suspendHotkeys(false);
+    try {
+      return saveHotkeys(incoming);
+    } finally {
+      suspendHotkeys(capturing);
+    }
+  });
+
+  handle(CHANNELS.setCapturing, (...args) => {
+    if (args.length !== 1 || typeof args[0] !== 'boolean') throw new Error('bad arguments');
+    setCapturing(args[0]);
   });
 
   handle(CHANNELS.setOpenAtLogin, (...args) => {
@@ -121,9 +136,7 @@ export function registerIpc(deps: IpcDeps): () => void {
     return result(candidate, reasons);
   }
 
-  return () => {
-    for (const c of Object.values(CHANNELS)) ipcMain.removeHandler(c);
-  };
+  return { endCapture: () => setCapturing(false) };
 }
 
 function result(hotkeys: Hotkeys, reasons: Partial<Record<HotkeyAction, string>>): SaveHotkeysResult {

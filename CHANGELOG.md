@@ -18,4 +18,3 @@ First version.
 - The macOS build has no function. It proves the build pipeline only.
 - Hardware is not tested in CI. Tested by hand on one machine only (IdeaPad Slim 9 14ITL5, Windows 11).
 - `pollSeconds` can only be changed by editing `config.json`; the settings window has no control for it.
-- `docs-assets/tray.png` (the README screenshot) is not added yet.

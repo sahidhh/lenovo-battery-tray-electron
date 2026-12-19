@@ -6,6 +6,7 @@ import { CHANNELS, type Api } from '../shared/ipc';
 const api: Api = {
   getView: () => ipcRenderer.invoke(CHANNELS.getView),
   saveHotkeys: (hotkeys) => ipcRenderer.invoke(CHANNELS.saveHotkeys, hotkeys),
+  setCapturing: (on) => ipcRenderer.invoke(CHANNELS.setCapturing, on),
   setOpenAtLogin: (on) => ipcRenderer.invoke(CHANNELS.setOpenAtLogin, on),
   copyDiag: () => ipcRenderer.invoke(CHANNELS.copyDiag),
   onState: (callback) => {

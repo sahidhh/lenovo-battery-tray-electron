@@ -55,4 +55,6 @@ export function updateMenuItem(s: UpdateState): UpdateMenuItem {
   }
 }
 
+export const CHECK_FAILED_TEXT = 'The update failed. Try again later.';
+export const INSTALL_FAILED_TEXT = 'The update could not be installed. Quit the app to try again.';
 export const latestVersionText = (version: string): string => `You have the latest version (${version})`;

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BrowserWindow, Notification, Tray, app, session } from 'electron';
+import { BrowserWindow, Notification, Tray, app, globalShortcut, session } from 'electron';
 import { createBatteryClient } from '../core/battery-client';
 import { createConfigStore } from '../core/config';
 import { createController, type Controller } from '../core/controller';
@@ -40,9 +40,11 @@ let tray: Tray | null = null;
 let controller: Controller | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let updater: Updater | null = null;
+let endCapture: () => void = () => {};
 
 const settings = createSettingsWindow({
   preloadFile: join(__dirname, '../preload/index.js'),
+  onBlur: () => endCapture(),
   load: (w) => {
     if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
       void w.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -145,14 +147,15 @@ if (!app.requestSingleInstanceLock()) {
     const hotkeysOn = shouldRegisterHotkeys(process.argv, process.platform);
     const run = (a: HotkeyAction): void => { void c.runAction(a); };
     if (hotkeysOn) applyHotkeys(loaded.config, { run, notify });
-    registerIpc({
+    ({ endCapture } = registerIpc({
       controller: c,
       store,
       initial: loaded.config,
       // The window reports failures in its result, so these calls stay silent.
       applyHotkeys: (cfg) => (hotkeysOn ? applyHotkeys(cfg, { run, notify: () => {} }) : []),
+      suspendHotkeys: (on) => globalShortcut.setSuspended(on),
       isTrustedFrame: (f) => settings.isTrustedFrame(f),
-    });
+    }));
     c.onChange((v) => {
       const w = settings.current();
       if (w) w.webContents.send(CHANNELS.state, v);

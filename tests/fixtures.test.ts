@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (n: string): string => readFileSync(join(__dirname, 'fixtures', n), 'utf8');
 
-// Guards the captured real output. Parsers in later steps must accept both LF and CRLF:
+// Guards the captured real output. The parsers must accept both LF and CRLF:
 // `diag` prints with Write-Host (LF on a pipe); the other commands use the output stream (CRLF).
 describe('fixtures', () => {
   it('diag has 13 key=value lines including the keys in use', () => {

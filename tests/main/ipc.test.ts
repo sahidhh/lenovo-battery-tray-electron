@@ -44,8 +44,11 @@ function setup(failing: string[] = []) {
     view: () => view, refresh: vi.fn(), runAction: vi.fn(), setCharge: vi.fn(), setPower: vi.fn(),
     diagText: vi.fn(async () => 'diag text'), onChange: vi.fn(), onNotify: vi.fn(),
   };
-  registerIpc({ controller, store, initial: DEFAULT_CONFIG, applyHotkeys, isTrustedFrame: (f) => f === FRAME });
-  return { save, applied, applyHotkeys, controller };
+  const suspendHotkeys = vi.fn();
+  const { endCapture } = registerIpc({
+    controller, store, initial: DEFAULT_CONFIG, applyHotkeys, suspendHotkeys, isTrustedFrame: (f) => f === FRAME,
+  });
+  return { save, applied, applyHotkeys, suspendHotkeys, endCapture, controller };
 }
 const call = (channel: string, ...args: unknown[]) => h.handlers.get(channel)!({ senderFrame: FRAME }, ...args);
 
@@ -63,6 +66,7 @@ describe('sender and argument checks', () => {
   const calls: [string, unknown[]][] = [
     [CHANNELS.getView, []],
     [CHANNELS.saveHotkeys, [DEFAULT_CONFIG.hotkeys]],
+    [CHANNELS.setCapturing, [true]],
     [CHANNELS.setOpenAtLogin, [true]],
     [CHANNELS.copyDiag, []],
   ];
@@ -72,6 +76,7 @@ describe('sender and argument checks', () => {
     await expect(h.handlers.get(channel)!({ senderFrame: null }, ...args)).rejects.toThrow('untrusted sender');
     expect(t.save).not.toHaveBeenCalled();
     expect(t.controller.diagText).not.toHaveBeenCalled();
+    expect(t.suspendHotkeys).not.toHaveBeenCalled();
     expect(h.app.setLoginItemSettings).not.toHaveBeenCalled();
     expect(h.writeText).not.toHaveBeenCalled();
   });
@@ -84,6 +89,7 @@ describe('sender and argument checks', () => {
     [CHANNELS.saveHotkeys, [{ 'toggle-conservation': 'a', 'toggle-rapid': 'b' }]],
     [CHANNELS.saveHotkeys, [{ ...DEFAULT_CONFIG.hotkeys, 'power-step': 5 }]],
     [CHANNELS.saveHotkeys, [{ ...DEFAULT_CONFIG.hotkeys, 'power-step': 'x'.repeat(100) }]],
+    [CHANNELS.setCapturing, ['yes']],
     [CHANNELS.setOpenAtLogin, []],
     [CHANNELS.setOpenAtLogin, ['yes']],
     [CHANNELS.setOpenAtLogin, [true, true]],
@@ -100,11 +106,11 @@ describe('sender and argument checks', () => {
 });
 
 describe('getView', () => {
-  it('returns controller view, hotkeys, login state, version and platform', async () => {
+  it('returns controller view, hotkeys, login state and version', async () => {
     setup();
     const v = (await call(CHANNELS.getView)) as SettingsView;
     expect(v).toEqual({
-      controller: view, hotkeys: DEFAULT_CONFIG.hotkeys, login: 'on', version: '1.2.3', platform: 'win32',
+      controller: view, hotkeys: DEFAULT_CONFIG.hotkeys, login: 'on', version: '1.2.3',
     });
   });
 });
@@ -156,6 +162,18 @@ describe('saveHotkeys', () => {
   });
 });
 
+describe('setCapturing', () => {
+  it('resumes the hotkeys for a save, then pauses again while the field is still active', async () => {
+    const t = setup();
+    await call(CHANNELS.setCapturing, true);
+    await call(CHANNELS.saveHotkeys, { ...DEFAULT_CONFIG.hotkeys, 'power-step': 'Control+Alt+9' });
+    expect(t.suspendHotkeys.mock.calls).toEqual([[true], [false], [true]]);
+    expect(t.suspendHotkeys.mock.invocationCallOrder[1]!).toBeLessThan(t.applyHotkeys.mock.invocationCallOrder[0]!);
+    t.endCapture();
+    expect(t.suspendHotkeys).toHaveBeenLastCalledWith(false);
+  });
+});
+
 describe('setOpenAtLogin', () => {
   it('sets the login item and reads the real state back', async () => {
     setup();
@@ -180,5 +198,11 @@ describe('copyDiag', () => {
     setup();
     await call(CHANNELS.copyDiag);
     expect(h.writeText).toHaveBeenCalledWith('diag text');
+  });
+  it('fails and leaves the clipboard alone when diagnostics fail', async () => {
+    const t = setup();
+    t.controller.diagText.mockRejectedValueOnce(new Error('PowerShell timed out'));
+    await expect(call(CHANNELS.copyDiag)).rejects.toThrow('PowerShell timed out');
+    expect(h.writeText).not.toHaveBeenCalled();
   });
 });

@@ -41,6 +41,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run check
       - run: npm run dist:win
       - name: Smoke test the packaged app
         shell: pwsh
@@ -56,8 +57,6 @@ jobs:
           retention-days: 7
 
   macos:
-    # Private-repo macOS minutes cost money: run only on main, pull requests and manual runs.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: check
     runs-on: macos-26
     timeout-minutes: 30
@@ -70,6 +69,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run check
       - run: npm run dist:mac
       - name: Smoke test the packaged app
         run: ./scripts/smoke-packaged.sh

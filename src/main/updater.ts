@@ -1,5 +1,6 @@
 import {
-  CHECK_INTERVAL_MS, FIRST_CHECK_MS, initialUpdateState, latestVersionText, nextUpdateState,
+  CHECK_INTERVAL_MS, CHECK_FAILED_TEXT, FIRST_CHECK_MS, INSTALL_FAILED_TEXT, initialUpdateState, latestVersionText,
+  nextUpdateState,
   type UpdateEvent, type UpdateState,
 } from '../core/update-state';
 
@@ -26,23 +27,18 @@ export interface Updater {
   state(): UpdateState;
   /** Menu action: install when ready, otherwise check now. */
   activate(): void;
-  onChange(cb: (s: UpdateState) => void): () => void;
   stop(): void;
 }
 
 export function createUpdater(deps: UpdaterDeps): Updater {
   const { autoUpdater: au, notify, log } = deps;
   let state = initialUpdateState(deps.enabled);
-  const listeners = new Set<(s: UpdateState) => void>();
   let manual = false;
   let first: ReturnType<typeof setTimeout> | null = null;
   let every: ReturnType<typeof setInterval> | null = null;
 
   const send = (ev: UpdateEvent): void => {
-    const next = nextUpdateState(state, ev);
-    if (next === state) return;
-    state = next;
-    for (const cb of [...listeners]) cb(state);
+    state = nextUpdateState(state, ev);
   };
 
   const check = (isManual: boolean): void => {
@@ -52,12 +48,19 @@ export function createUpdater(deps: UpdaterDeps): Updater {
     if (!ok) return;
     manual = isManual;
     send({ type: 'check' });
-    au.checkForUpdates().catch((e: unknown) => fail(e));
+    au.checkForUpdates()
+      // A failed download rejects this second promise too.
+      .then((r) => (r as { downloadPromise?: Promise<unknown> | null } | null)?.downloadPromise)
+      .catch((e: unknown) => fail(e));
   };
 
   const fail = (e: unknown): void => {
-    if (state.status !== 'checking' && state.status !== 'downloading') return;
+    // One failure can arrive as an event and as a rejection. The first one changes the state.
+    if (state.status !== 'checking' && state.status !== 'downloading' && state.status !== 'ready') return;
     log(`update failed: ${e instanceof Error ? e.message : String(e)}`);
+    if (state.status === 'ready') notify(INSTALL_FAILED_TEXT);
+    else if (manual) notify(CHECK_FAILED_TEXT);
+    manual = false;
     send({ type: 'error' });
   };
 
@@ -86,7 +89,6 @@ export function createUpdater(deps: UpdaterDeps): Updater {
       if (state.status === 'ready') au.quitAndInstall();
       else check(true);
     },
-    onChange: (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
     stop: () => {
       if (first) clearTimeout(first);
       if (every) clearInterval(every);

@@ -27,9 +27,11 @@ export function validateConfig(input: unknown): AppConfig {
     if (typeof rawKeys[a] === 'string') hotkeys[a] = rawKeys[a];
   }
   // Refused entries go back to the default; if that still collides, the action is off.
-  for (const a of Object.keys(validateHotkeys(hotkeys)) as HotkeyAction[]) {
-    hotkeys[a] = DEFAULT_CONFIG.hotkeys[a];
-    if (a in validateHotkeys(hotkeys)) hotkeys[a] = '';
+  // A default can collide with a later entry, so repeat until the map is clean.
+  for (;;) {
+    const [a] = Object.keys(validateHotkeys(hotkeys)) as HotkeyAction[];
+    if (!a) break;
+    hotkeys[a] = hotkeys[a] === DEFAULT_CONFIG.hotkeys[a] ? '' : DEFAULT_CONFIG.hotkeys[a];
   }
   return { hotkeys, pollSeconds: normalizePollSeconds(obj.pollSeconds) };
 }
@@ -52,7 +54,8 @@ export function createConfigStore(path: string): ConfigStore {
         return { config: validateConfig(null), warning: `Could not read config.json: ${(e as Error).message}` };
       }
       try {
-        const parsed: unknown = JSON.parse(text);
+        // Windows editors can save a byte order mark, which JSON.parse refuses.
+        const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('not an object');
         return { config: validateConfig(parsed), warning: null };
       } catch {

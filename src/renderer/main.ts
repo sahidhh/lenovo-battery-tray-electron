@@ -79,8 +79,8 @@ async function save(action: HotkeyAction, value: string): Promise<void> {
 
 function wireHotkey(action: HotkeyAction): void {
   const input = el<HTMLInputElement>(`hk-${action}`);
-  input.addEventListener('focus', () => input.classList.add('capturing'));
-  input.addEventListener('blur', () => { input.classList.remove('capturing'); renderHotkeys(); });
+  input.addEventListener('focus', () => { input.classList.add('capturing'); void window.api.setCapturing(true); });
+  input.addEventListener('blur', () => { input.classList.remove('capturing'); void window.api.setCapturing(false); renderHotkeys(); });
   input.addEventListener('keydown', (e) => {
     const r = captureHotkey(e);
     if (r.kind === 'ignore') return;
@@ -118,6 +118,11 @@ async function init(): Promise<void> {
   });
 
   window.api.onState(renderState);
+
+  // Windows Settings can change the startup entry while this window is hidden.
+  window.addEventListener('focus', () => {
+    window.api.getView().then((v) => renderLogin(v.login)).catch(() => {});
+  });
 
   try {
     const v = await window.api.getView();

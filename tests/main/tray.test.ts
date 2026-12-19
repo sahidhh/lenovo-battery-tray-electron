@@ -53,9 +53,11 @@ function setup(view: ControllerView) {
     onNotify: (cb: (m: string) => void) => { notifyCbs.push(cb); return () => undefined; },
   };
   const onQuit = vi.fn();
-  createTrayAdapter({ controller, iconPath: (n) => `icons/${n}.png`, onQuit });
+  const onSettings = vi.fn();
+  const updater = { state: () => ({ status: 'idle' as const, version: null }), activate: vi.fn() };
+  createTrayAdapter({ controller, iconPath: (n) => `icons/${n}.png`, onQuit, onSettings, updater });
   return {
-    controller, onQuit,
+    controller, onQuit, onSettings, updater,
     change: (v: ControllerView) => { current = v; changeCbs.forEach((c) => c(v)); },
     notify: (m: string) => notifyCbs.forEach((c) => c(m)),
   };
@@ -107,12 +109,13 @@ describe('tray adapter', () => {
     expect(t.controller.runAction).not.toHaveBeenCalled();
   });
 
-  it('keeps Settings disabled and Quit working', () => {
+  it('Settings, Check for updates and Quit each run their action', () => {
     const t = setup({ state: state(), error: null, busy: false });
     h.trayHandlers['right-click']!();
-    expect(popped().find((i) => i.id === 'settings')!.enabled).toBe(false);
-    popped().find((i) => i.id === 'quit')!.click!();
-    expect(t.onQuit).toHaveBeenCalled();
+    for (const id of ['settings', 'update', 'quit']) popped().find((i) => i.id === id)!.click!();
+    expect(t.onSettings).toHaveBeenCalledTimes(1);
+    expect(t.updater.activate).toHaveBeenCalledTimes(1);
+    expect(t.onQuit).toHaveBeenCalledTimes(1);
   });
 
   it('mouse-enter refreshes with a 5000 ms age', () => {
